@@ -1,0 +1,24 @@
+# Runs a local PostgreSQL database for development, so you don't need to
+# install Postgres by hand. Start it with:
+#
+#     docker compose up -d
+#
+# Then your DATABASE_URL in .env can point at localhost:5432 (the default).
+# Data is kept in a named volume so it survives container restarts.
+
+services:
+  db:
+    image: postgres:16
+    container_name: ainews-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ainews
+    ports:
+      - "5432:5432"
+    volumes:
+      - ainews_pgdata:/var/lib/postgresql/data
+
+volumes:
+  ainews_pgdata:

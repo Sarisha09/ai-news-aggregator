@@ -1,0 +1,207 @@
+"""
+main.py
+=======
+The conductor. Run this once per day (locally or via GitHub Actions). It:
+
+  1. Scrapes fresh items from YouTube, the blogs in RSS_FEEDS, and Anthropic.
+  2. Stores new ones in Postgres (skipping duplicate URLs).
+  3. Scores every new item 0-10 in a few batched AI calls (Curator agent).
+  4. Summarises only the items good enough to email (Digest agent).
+  5. Emails you a digest of the best ones (or writes a preview file).
+
+This order keeps a normal day to roughly 10 AI calls, under the free tier's
+20-per-day limit.
+
+Usage:
+    python -m app.main            # scrape, score, summarise, and SEND the email
+    python -m app.main --dry-run  # same, but write digest_preview.html instead
+"""
+
+import argparse
+
+import app.agents as agents
+from app.agents import DailyQuotaExceeded, curator_agent, digest_agent, email_agent
+from app.config import (
+    CURATOR_BATCH_SIZE,
+    MIN_RELEVANCE,
+    TOP_N_ITEMS,
+    check_required_settings,
+)
+from app.database import (
+    get_articles_needing_score,
+    get_articles_needing_summary,
+    get_feedback_examples,
+    get_top_unsent,
+    init_db,
+    mark_emailed,
+    save_article,
+    save_score,
+    save_summary,
+)
+from app.emailer import build_html, send_email, write_preview
+from app.scrapers import scrape_all
+
+# Used if we can't ask the AI for a subject/intro (e.g. out of daily quota).
+PLAIN_EMAIL_TEXT = {
+    "subject": "Your Daily AI News Digest",
+    "intro": "Here are today's top AI stories, hand-picked for you.",
+}
+
+
+def score_new_items() -> bool:
+    """Step 3: score every unscored item, CURATOR_BATCH_SIZE items per AI call.
+
+    Returns False if we ran out of daily AI quota (so later steps can skip
+    their AI calls too), True otherwise.
+    """
+    to_score = get_articles_needing_score()
+    print(f"Scoring {len(to_score)} items ({CURATOR_BATCH_SIZE} per AI call)...")
+    # Your 👍/👎 votes from the dashboard, used as examples of your taste.
+    liked, disliked = get_feedback_examples()
+    if liked or disliked:
+        print(f"  (using your feedback: {len(liked)} liked, {len(disliked)} disliked)")
+
+    for start in range(0, len(to_score), CURATOR_BATCH_SIZE):
+        batch = to_score[start : start + CURATOR_BATCH_SIZE]
+        try:
+            scores = curator_agent(
+                [{"id": a.id, "title": a.title, "content_md": a.content_md} for a in batch],
+                liked=liked,
+                disliked=disliked,
+            )
+        except DailyQuotaExceeded:
+            print("  ! Gemini daily limit reached. Unscored items wait for the next run.")
+            return False
+
+        for article in batch:
+            if article.id not in scores:
+                # The AI skipped it or the call failed. Leave it unscored so
+                # it's retried next run (instead of pretending it scored 0).
+                print(f"  ? {article.title[:60]} - not scored, will retry next run")
+                continue
+            score, reason = scores[article.id]
+            save_score(article.id, score, reason)
+            print(f"  {score:>4.0f}/10  {article.title[:60]}")
+            if reason:
+                print(f"           {reason}")
+    return True
+
+
+def summarise_top_items() -> bool:
+    """Step 4: summarise the high scorers (only as many as fit in one email).
+
+    Returns False if we ran out of daily AI quota, True otherwise.
+    """
+    to_summarise = get_articles_needing_summary(MIN_RELEVANCE, TOP_N_ITEMS)
+    print(f"Summarising {len(to_summarise)} items that scored {MIN_RELEVANCE}+...")
+
+    for article in to_summarise:
+        try:
+            summary = digest_agent(article.title, article.content_md)
+        except DailyQuotaExceeded:
+            print("  ! Gemini daily limit reached. Remaining summaries wait for the next run.")
+            return False
+        if summary is None:
+            print(f"  ? {article.title[:60]} - summary failed, will retry next run")
+            continue
+        save_summary(article.id, summary)
+        print(f"  ✓ {article.title[:60]}")
+    return True
+
+
+def print_usage() -> None:
+    """Show how many AI requests this run used (free tier: ~20 per day)."""
+    print(f"AI usage this run: {agents.calls_made} successful requests", end="")
+    if agents.failed_attempts:
+        print(f", plus {agents.failed_attempts} failed attempts that were retried", end="")
+    print(".")
+
+
+def run(dry_run: bool) -> None:
+    # --- Step 0: fail early if a required setting is missing -----------------
+    problems = check_required_settings(sending_email=not dry_run)
+    if problems:
+        print("Cannot start — please fix these settings:")
+        for p in problems:
+            print(f"  - {p}")
+        return
+
+    # --- Step 1: make sure the database table exists -------------------------
+    print("Preparing database...")
+    init_db()
+
+    # --- Step 2: scrape fresh items and store the new ones -------------------
+    print("Scraping sources...")
+    scraped = scrape_all()
+    print(f"  Found {len(scraped)} recent items across all sources.")
+
+    new_count = 0
+    for item in scraped:
+        if save_article(item) is not None:
+            new_count += 1
+    print(f"  Stored {new_count} new items (the rest were duplicates).")
+
+    # --- Steps 3 + 4: score everything, then summarise the keepers -----------
+    # If we run out of daily quota, we skip the remaining AI steps but still
+    # email anything that is already fully ready.
+    quota_left = score_new_items()
+    if quota_left:
+        quota_left = summarise_top_items()
+
+    # --- Step 5: pick the top items (scored MIN_RELEVANCE+ and summarised) ---
+    top = get_top_unsent(limit=TOP_N_ITEMS, min_relevance=MIN_RELEVANCE)
+    if not top:
+        # Nothing good enough today, so we skip the email instead of
+        # sending you low-value news.
+        print(f"Nothing scored {MIN_RELEVANCE}/10 or higher today, so no email.")
+        print_usage()
+        print("Done!")
+        return
+
+    # Convert ORM objects to simple dicts for the email agent/builder.
+    top_dicts = [
+        {
+            "title": a.title,
+            "summary": a.summary or "",
+            "source": a.source,
+            "url": a.url,
+            "relevance": a.relevance,
+            "reason": a.reason or "",
+        }
+        for a in top
+    ]
+
+    # --- Step 6: write the subject + intro, then send or preview ------------
+    print("Writing the email subject and intro...")
+    meta = PLAIN_EMAIL_TEXT
+    if quota_left:
+        try:
+            meta = email_agent(top_dicts)
+        except DailyQuotaExceeded:
+            pass  # still send the digest, just with the plain subject/intro
+    html = build_html(meta["subject"], meta["intro"], top_dicts)
+
+    if dry_run:
+        write_preview(meta["subject"], html)
+    else:
+        send_email(meta["subject"], html)
+        # Only mark as emailed after a successful send.
+        mark_emailed([a.id for a in top])
+
+    print_usage()
+    print("All done! ✨")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="AI News Aggregator")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Write digest_preview.html instead of sending an email.",
+    )
+    args = parser.parse_args()
+    run(dry_run=args.dry_run)
+
+
+if __name__ == "__main__":
+    main()

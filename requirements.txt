@@ -1,0 +1,12 @@
+# Python dependencies. Install with:  pip install -r requirements.txt
+
+openai>=1.40.0                 # the SDK we point at Gemini's OpenAI-compatible API
+feedparser>=6.0.11            # read RSS/Atom feeds (YouTube, OpenAI)
+youtube-transcript-api>=1.0.0 # fetch video transcripts
+trafilatura>=1.12.0          # clean web pages into markdown
+requests>=2.32.0             # fetch the Anthropic news page
+beautifulsoup4>=4.12.0       # find article links on that page
+SQLAlchemy>=2.0.30           # talk to PostgreSQL with Python objects
+psycopg[binary]>=3.2.0       # PostgreSQL driver used by SQLAlchemy
+python-dotenv>=1.0.1         # load settings from a local .env file
+streamlit>=1.40.0            # the web dashboard (dashboard.py)

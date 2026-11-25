@@ -1,0 +1,44 @@
+# GitHub Actions workflow: runs the aggregator every morning for FREE.
+#
+# Schedule: starts at 02:15 UTC = 7:45 AM IST, so the email lands around
+# 8:00 AM IST. (The run itself takes ~10 minutes, and GitHub often starts
+# scheduled jobs a few minutes late.)
+#
+# Cron times are always UTC. IST = UTC + 5:30.
+# You can also trigger it by hand from the Actions tab (workflow_dispatch).
+#
+# Set these repository Secrets first (Settings -> Secrets and variables ->
+# Actions -> New repository secret):
+#   LLM_API_KEY, DATABASE_URL, SMTP_USER, SMTP_PASSWORD, EMAIL_TO
+
+name: Daily AI News Digest
+
+on:
+  schedule:
+    - cron: "15 2 * * *"   # every day at 02:15 UTC (7:45 AM IST)
+  workflow_dispatch: {}      # lets you run it manually from the Actions tab
+
+jobs:
+  send-digest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run the daily digest
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+        run: python -m app.main

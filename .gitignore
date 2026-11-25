@@ -1,0 +1,20 @@
+# Secrets — never commit these
+.env
+
+# Generated preview
+digest_preview.html
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+
+# OS / editor
+.claude/
+.DS_Store
+.vscode/
+.idea/
