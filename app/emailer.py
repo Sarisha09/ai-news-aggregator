@@ -86,21 +86,35 @@ def build_html(subject: str, intro: str, items: list[dict]) -> str:
 """
 
 
+def recipients() -> list[str]:
+    """EMAIL_TO can hold several addresses separated by commas:
+    EMAIL_TO=me@gmail.com,friend1@gmail.com,friend2@gmail.com
+    """
+    return [addr.strip() for addr in EMAIL_TO.split(",") if addr.strip()]
+
+
 def send_email(subject: str, html_body: str) -> None:
-    """Send the HTML email through Gmail's SMTP server over SSL."""
-    message = MIMEMultipart("alternative")
-    message["Subject"] = subject
-    message["From"] = SMTP_USER
-    message["To"] = EMAIL_TO
-    # Attach the HTML part (clients that can't show HTML would ignore it).
-    message.attach(MIMEText(html_body, "html"))
+    """Send the HTML email through Gmail's SMTP server over SSL.
+
+    Each person gets their OWN copy (one email per address), so nobody
+    can see the other recipients' email addresses.
+    """
+    to_list = recipients()
 
     # Gmail SSL endpoint is smtp.gmail.com on port 465.
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
         server.login(SMTP_USER, SMTP_PASSWORD)
-        server.sendmail(SMTP_USER, [EMAIL_TO], message.as_string())
+        for address in to_list:
+            message = MIMEMultipart("alternative")
+            message["Subject"] = subject
+            message["From"] = SMTP_USER
+            message["To"] = address
+            # Attach the HTML part (clients that can't show HTML would ignore it).
+            message.attach(MIMEText(html_body, "html"))
+            server.sendmail(SMTP_USER, [address], message.as_string())
 
-    print(f"  ✓ Email sent to {EMAIL_TO}")
+    # Print only a count, so the GitHub Actions log doesn't list addresses.
+    print(f"  ✓ Email sent to {len(to_list)} recipient(s)")
 
 
 def write_preview(subject: str, html_body: str) -> None:
