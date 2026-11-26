@@ -20,10 +20,22 @@ Streamlit re-runs this whole file from top to bottom and redraws the page.
 """
 
 import hmac
+import os
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import streamlit as st
+
+# On Streamlit Community Cloud, your secrets (DATABASE_URL, DASHBOARD_PASSWORD)
+# live in st.secrets. Copy them into environment variables BEFORE importing
+# app.config, which reads settings from the environment. On your own computer
+# there's usually no secrets file, so this does nothing and .env is used.
+try:
+    for _key, _value in st.secrets.items():
+        if isinstance(_value, str):
+            os.environ.setdefault(_key, _value)
+except Exception:
+    pass  # no secrets file: fine when running locally
 
 from app.config import DASHBOARD_PASSWORD, MIN_RELEVANCE
 from app.database import get_all_articles, init_db, set_feedback
