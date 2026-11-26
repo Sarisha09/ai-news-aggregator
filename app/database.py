@@ -199,14 +199,16 @@ def get_top_unsent(
     limit: int, min_relevance: float = 0, since: datetime | None = None
 ) -> list[Article]:
     """
-    The best items to email: already summarised/scored, not yet emailed,
-    scoring at least min_relevance, sorted by relevance (highest first).
+    The best items to email: scored, not yet emailed, scoring at least
+    min_relevance, sorted by relevance (highest first).
+    Items whose AI summary failed are included too (main.py shows a short
+    excerpt instead), so a Gemini outage never empties your email.
     If 'since' is given, only items stored after that time count.
     """
     with Session(engine) as session:
         query = (
             select(Article)
-            .where(Article.summary.is_not(None))
+            .where(Article.relevance.is_not(None))
             .where(Article.emailed_at.is_(None))
             .where(Article.relevance >= min_relevance)
         )

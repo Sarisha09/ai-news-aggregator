@@ -61,6 +61,16 @@ QUIET_DAY_TEXT = {
     ),
 }
 
+# Used when news came in but the AI (Gemini) was down, so nothing could be
+# scored. The items are kept and scored on the next run.
+AI_DOWN_TEXT = {
+    "subject": "Your Daily AI News Digest: delayed today",
+    "intro": (
+        "New AI stories came in today, but the AI service that ranks them was "
+        "unavailable. They're saved and will be in tomorrow's digest."
+    ),
+}
+
 # Used when there was no new AI news at all since yesterday.
 NO_NEWS_TEXT = {
     "subject": "Your Daily AI News Digest: no new stories today",
@@ -132,6 +142,17 @@ def summarise_top_items(min_relevance: float, limit: int, since=None) -> bool:
     return True
 
 
+def short_excerpt(text: str | None, max_chars: int = 300) -> str:
+    """A plain-text taste of the article, used when the AI summary failed."""
+    if not text:
+        return ""
+    # Drop markdown symbols and squash whitespace so it reads cleanly.
+    plain = " ".join(text.replace("#", " ").replace("*", " ").split())
+    if len(plain) <= max_chars:
+        return plain
+    return plain[:max_chars].rsplit(" ", 1)[0] + "…"
+
+
 def print_usage() -> None:
     """Show how many AI requests this run used (free tier: ~20 per day)."""
     print(f"AI usage this run: {agents.calls_made} successful requests", end="")
@@ -189,7 +210,11 @@ def run(dry_run: bool) -> None:
         email_text = QUIET_DAY_TEXT
         use_ai_for_text = False  # the honest "quiet day" wording is better
 
-    if not top:
+    if not top and get_articles_needing_score():
+        print("News came in, but the AI couldn't score it. Sending a 'delayed' note.")
+        email_text = AI_DOWN_TEXT
+        use_ai_for_text = False
+    elif not top:
         print("No new AI news at all today. Sending a short 'quiet day' note.")
         email_text = NO_NEWS_TEXT
         use_ai_for_text = False
@@ -198,7 +223,9 @@ def run(dry_run: bool) -> None:
     top_dicts = [
         {
             "title": a.title,
-            "summary": a.summary or "",
+            # If the AI summary failed (e.g. Gemini was down), show the
+            # start of the article instead, so the item still makes sense.
+            "summary": a.summary or short_excerpt(a.content_md),
             "source": a.source,
             "url": a.url,
             "relevance": a.relevance,
