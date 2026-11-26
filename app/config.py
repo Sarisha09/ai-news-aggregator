@@ -150,9 +150,14 @@ SCORE 4-7 (worth a look):
 - Big launches from OpenAI, Anthropic, Google, or Hugging Face, even if not
   hands-on, because they change what's possible
 - New open-source tools, libraries, or models I could try locally
+- I ALSO enjoy non-AI podcast episodes (Raj Shamani, Joe Rogan, Andrew
+  Huberman): business and startups, careers, money, health and fitness,
+  science, productivity, self-improvement, and interesting guests.
+  Score these 5-7 even when they have nothing to do with AI.
 
 SCORE 0-3 (skip):
-- Business news: IPOs, funding rounds, stock prices, partnerships, hiring
+- Dry company news articles: IPOs, funding rounds, stock prices,
+  partnerships, hiring (this does NOT apply to the podcasts above)
 - Policy, legal, and government announcements
 - Heavy academic research with no code or practical takeaway
 - Crypto, trading bots, marketing/SEO hacks
