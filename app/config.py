@@ -95,6 +95,11 @@ YOUTUBE_CHANNELS = [
     "UCawZsQWqfGSbCI5yjkdVkTA",  # Matthew Berman: new models and AI tools, tested
     "UCNJ1Ymd5yFuUPtn21xtRbbw",  # AI Explained: careful breakdowns of big releases
     "UCbfYPyITQ-7l4upoX8nvctg",  # Two Minute Papers: short research highlights
+    # Big podcasts. Most episodes aren't about AI, so they'll usually score
+    # low and stay out of the email; the AI-related episodes will get in.
+    "UCzwCEE_PchiBULMnAJqhGVg",  # Raj Shamani (Figuring Out podcast)
+    "UCzQUP1qoWDoEbmsQxvdjxgQ",  # Joe Rogan (PowerfulJRE)
+    "UC2D2CMWXMOVWx7giW1n3LIg",  # Andrew Huberman (Huberman Lab)
 ]
 
 # Blogs with RSS feeds we can read directly (no scraping needed).
@@ -105,6 +110,11 @@ RSS_FEEDS = {
     "deepmind": "https://deepmind.google/blog/rss.xml",
     "huggingface": "https://huggingface.co/blog/feed.xml",
     "simonwillison": "https://simonwillison.net/atom/entries/",  # practical LLM experiments
+    "googledev": "https://blog.google/technology/developers/rss/",  # Gemini API features
+    "langchain": "https://www.langchain.com/blog/rss.xml",  # agent/RAG tutorials
+    "latentspace": "https://www.latent.space/feed",  # practical AI engineering
+    # Hacker News: only AI stories with 100+ points (the most-discussed ones)
+    "hackernews": "https://hnrss.org/newest?points=100&q=AI+OR+LLM+OR+GPT+OR+Claude+OR+Gemini+OR+OpenAI+OR+Anthropic",
 }
 
 # Anthropic has no official RSS, so we scrape the news listing page for links.

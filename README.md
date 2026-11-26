@@ -2,7 +2,7 @@
 
 Every morning this little Python app automatically:
 
-1. **Scrapes** new AI news — YouTube videos (with transcripts), AI blogs (OpenAI, Google DeepMind, Hugging Face, Simon Willison), and the Anthropic news page.
+1. **Scrapes** new AI news — YouTube videos (AI channels plus podcasts like Raj Shamani, Joe Rogan and Andrew Huberman), AI blogs (OpenAI, Google DeepMind, Google Developers, Hugging Face, LangChain, Latent Space, Simon Willison), top AI stories on Hacker News, and the Anthropic news page.
 2. **Stores** them in PostgreSQL (skipping anything it's already seen).
 3. **Uses AI** (Google Gemini, free tier) to score how relevant each item is to *you*, then summarises the ones worth reading. A normal day uses about 10 AI requests, under the free tier's 20-per-day limit.
 4. **Emails** you a short, ranked digest of the top items (up to 8), each with a "why you'd care" note — **every day**. On a quiet day it sends the best 3 items anyway, and with no news at all a short "quiet day" note.
@@ -93,7 +93,7 @@ Check your inbox 🎉
 Everything you'd want to change lives in **`app/config.py`**:
 
 - **`YOUTUBE_CHANNELS`** — add the channel IDs you follow. (Find an ID by opening a channel and searching the page source for `channel_id`, or use a free "YouTube channel ID finder" site.)
-- **`RSS_FEEDS`** — the blogs to read (OpenAI, DeepMind, Hugging Face, Simon Willison). Add any blog with an RSS/Atom feed as one more `"name": "feed url"` line.
+- **`RSS_FEEDS`** — the blogs to read (OpenAI, DeepMind, Google Developers, Hugging Face, LangChain, Latent Space, Simon Willison, Hacker News). Add any blog with an RSS/Atom feed as one more `"name": "feed url"` line, and give it a label in `SOURCE_LABELS` in `emailer.py`.
 - **`USER_PROFILE`** — describe your interests in plain English. The Curator agent reads this to score each item 0–10 and to write the 💡 "why you'd care" line on each card. Concrete examples work best.
 - **`MIN_RELEVANCE`** — items scoring at least this much (default 5) count as worth reading and go in the normal digest.
 - **`QUIET_DAY_ITEMS`** — on a quiet day (nothing scores `MIN_RELEVANCE`+), the email still comes with this many of the day's best items (default 3).

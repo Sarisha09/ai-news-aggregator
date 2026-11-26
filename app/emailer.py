@@ -25,6 +25,10 @@ SOURCE_LABELS = {
     "deepmind": "🔵 Google DeepMind",
     "huggingface": "🤗 Hugging Face",
     "simonwillison": "✍️ Simon Willison",
+    "googledev": "🛠️ Google Developers",
+    "langchain": "🦜 LangChain",
+    "latentspace": "🎙️ Latent Space",
+    "hackernews": "🟠 Hacker News",
 }
 # A source missing from this list still works: its card just shows its name.
 
