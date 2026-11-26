@@ -156,9 +156,14 @@ SCORE 0-3 (skip):
 # How many of the top-scoring items to include in the email.
 TOP_N_ITEMS = 8
 
-# Only email items scoring at least this much (0-10). If nothing scores this
-# high on a given day, no email is sent. Lower it if you get too few emails.
+# Items scoring at least this much (0-10) count as "worth reading".
 MIN_RELEVANCE = 5
+
+# You get an email EVERY day. On a quiet day where nothing scores
+# MIN_RELEVANCE+, the email still comes, with the best few of today's items
+# (up to this many), whatever their score. If there was no new AI news at
+# all, you get a short "quiet day" note instead.
+QUIET_DAY_ITEMS = 3
 
 # File written instead of sending, when you run with --dry-run.
 DRY_RUN_OUTPUT_FILE = "digest_preview.html"

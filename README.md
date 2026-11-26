@@ -5,7 +5,7 @@ Every morning this little Python app automatically:
 1. **Scrapes** new AI news — YouTube videos (with transcripts), AI blogs (OpenAI, Google DeepMind, Hugging Face, Simon Willison), and the Anthropic news page.
 2. **Stores** them in PostgreSQL (skipping anything it's already seen).
 3. **Uses AI** (Google Gemini, free tier) to score how relevant each item is to *you*, then summarises the ones worth reading. A normal day uses about 10 AI requests, under the free tier's 20-per-day limit.
-4. **Emails** you a short, ranked digest of the top items (up to 8), each with a "why you'd care" note — and skips the email on days with nothing worth reading.
+4. **Emails** you a short, ranked digest of the top items (up to 8), each with a "why you'd care" note — **every day**. On a quiet day it sends the best 3 items anyway, and with no news at all a short "quiet day" note.
 
 It runs for **free** using [Neon](https://neon.tech) (Postgres) + [GitHub Actions](https://docs.github.com/actions) (the daily timer).
 
@@ -95,7 +95,8 @@ Everything you'd want to change lives in **`app/config.py`**:
 - **`YOUTUBE_CHANNELS`** — add the channel IDs you follow. (Find an ID by opening a channel and searching the page source for `channel_id`, or use a free "YouTube channel ID finder" site.)
 - **`RSS_FEEDS`** — the blogs to read (OpenAI, DeepMind, Hugging Face, Simon Willison). Add any blog with an RSS/Atom feed as one more `"name": "feed url"` line.
 - **`USER_PROFILE`** — describe your interests in plain English. The Curator agent reads this to score each item 0–10 and to write the 💡 "why you'd care" line on each card. Concrete examples work best.
-- **`MIN_RELEVANCE`** — only items scoring at least this much (default 5) get emailed. If nothing qualifies, no email is sent that day.
+- **`MIN_RELEVANCE`** — items scoring at least this much (default 5) count as worth reading and go in the normal digest.
+- **`QUIET_DAY_ITEMS`** — on a quiet day (nothing scores `MIN_RELEVANCE`+), the email still comes with this many of the day's best items (default 3).
 - **`TOP_N_ITEMS`** — the most items per email (default 8).
 - **`LOOKBACK_HOURS`** — how far back to look (default 24).
 
@@ -170,7 +171,7 @@ To test it right away: go to the **Actions** tab → *Daily AI News Digest* → 
 - **"429" / rate limit messages** → a per-minute limit is normal on the free tier; the app pauses and retries automatically.
 - **"Gemini daily limit reached"** → the free tier allows ~20 requests per day (it resets after 24h). The run stops cleanly and the next run carries on where it left off. Testing many times in one day is the usual cause.
 - **No transcript for a video** → not all videos have captions. The app falls back to the video title so it still works.
-- **"Nothing scored 5/10 or higher today, so no email"** → that's on purpose: nothing was relevant enough. If it happens too often, lower `MIN_RELEVANCE` or broaden `USER_PROFILE`.
+- **Email subject says "(quiet day)"** → nothing scored 5/10 or higher, so you got the best 3 items anyway. If it happens a lot, broaden `USER_PROFILE` or add sources.
 - **Gemini 404 "model is no longer available"** → Google retired the model. The error message names the replacement; put it in `LLM_MODEL` in `config.py`.
 - **Change the send time** → edit the `cron:` line in the workflow file. Cron is always UTC (IST = UTC + 5:30), written as `minute hour * * *`. Start it ~15 minutes before you want the email: e.g. for 9:00 AM IST use `15 3 * * *` (03:15 UTC = 8:45 AM IST).
 - **Email arrives late** → GitHub can delay scheduled jobs, especially at busy times like the top of the hour. That's why the schedule uses :15, not :00.

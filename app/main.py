@@ -8,6 +8,8 @@ The conductor. Run this once per day (locally or via GitHub Actions). It:
   3. Scores every new item 0-10 in a few batched AI calls (Curator agent).
   4. Summarises only the items good enough to email (Digest agent).
   5. Emails you a digest of the best ones (or writes a preview file).
+     You get an email every day: on a quiet day it holds the best few items
+     anyway, and with no news at all it's a short "quiet day" note.
 
 This order keeps a normal day to roughly 10 AI calls, under the free tier's
 20-per-day limit.
@@ -18,12 +20,14 @@ Usage:
 """
 
 import argparse
+from datetime import datetime, timedelta, timezone
 
 import app.agents as agents
 from app.agents import DailyQuotaExceeded, curator_agent, digest_agent, email_agent
 from app.config import (
     CURATOR_BATCH_SIZE,
     MIN_RELEVANCE,
+    QUIET_DAY_ITEMS,
     TOP_N_ITEMS,
     check_required_settings,
 )
@@ -45,6 +49,25 @@ from app.scrapers import scrape_all
 PLAIN_EMAIL_TEXT = {
     "subject": "Your Daily AI News Digest",
     "intro": "Here are today's top AI stories, hand-picked for you.",
+}
+
+# Used on a quiet day: nothing scored MIN_RELEVANCE+, so we send the best of
+# what there was, and say so honestly.
+QUIET_DAY_TEXT = {
+    "subject": "Your Daily AI News Digest (quiet day)",
+    "intro": (
+        "A quiet day in AI news: nothing scored high for your interests, "
+        "so here are the best of today's items anyway."
+    ),
+}
+
+# Used when there was no new AI news at all since yesterday.
+NO_NEWS_TEXT = {
+    "subject": "Your Daily AI News Digest: no new stories today",
+    "intro": (
+        "No new AI news came in from your sources in the last day. "
+        "Your digest will be back tomorrow morning."
+    ),
 }
 
 
@@ -87,13 +110,13 @@ def score_new_items() -> bool:
     return True
 
 
-def summarise_top_items() -> bool:
-    """Step 4: summarise the high scorers (only as many as fit in one email).
+def summarise_top_items(min_relevance: float, limit: int, since=None) -> bool:
+    """Step 4: summarise the best items (only as many as fit in one email).
 
     Returns False if we ran out of daily AI quota, True otherwise.
     """
-    to_summarise = get_articles_needing_summary(MIN_RELEVANCE, TOP_N_ITEMS)
-    print(f"Summarising {len(to_summarise)} items that scored {MIN_RELEVANCE}+...")
+    to_summarise = get_articles_needing_summary(min_relevance, limit, since=since)
+    print(f"Summarising {len(to_summarise)} items that scored {min_relevance:.0f}+...")
 
     for article in to_summarise:
         try:
@@ -146,17 +169,30 @@ def run(dry_run: bool) -> None:
     # email anything that is already fully ready.
     quota_left = score_new_items()
     if quota_left:
-        quota_left = summarise_top_items()
+        quota_left = summarise_top_items(MIN_RELEVANCE, TOP_N_ITEMS)
 
     # --- Step 5: pick the top items (scored MIN_RELEVANCE+ and summarised) ---
     top = get_top_unsent(limit=TOP_N_ITEMS, min_relevance=MIN_RELEVANCE)
+    email_text = PLAIN_EMAIL_TEXT
+    use_ai_for_text = True
+
     if not top:
-        # Nothing good enough today, so we skip the email instead of
-        # sending you low-value news.
-        print(f"Nothing scored {MIN_RELEVANCE}/10 or higher today, so no email.")
-        print_usage()
-        print("Done!")
-        return
+        # A quiet day: nothing scored MIN_RELEVANCE+. You still get an email,
+        # with the best few items from THIS run (stored in the last 20 hours),
+        # whatever their score, so old low scorers never come back.
+        print(f"Nothing scored {MIN_RELEVANCE}/10 or higher today. "
+              f"Sending the best {QUIET_DAY_ITEMS} of today's items instead.")
+        since = datetime.now(timezone.utc) - timedelta(hours=20)
+        if quota_left:
+            quota_left = summarise_top_items(0, QUIET_DAY_ITEMS, since=since)
+        top = get_top_unsent(limit=QUIET_DAY_ITEMS, min_relevance=0, since=since)
+        email_text = QUIET_DAY_TEXT
+        use_ai_for_text = False  # the honest "quiet day" wording is better
+
+    if not top:
+        print("No new AI news at all today. Sending a short 'quiet day' note.")
+        email_text = NO_NEWS_TEXT
+        use_ai_for_text = False
 
     # Convert ORM objects to simple dicts for the email agent/builder.
     top_dicts = [
@@ -172,9 +208,9 @@ def run(dry_run: bool) -> None:
     ]
 
     # --- Step 6: write the subject + intro, then send or preview ------------
-    print("Writing the email subject and intro...")
-    meta = PLAIN_EMAIL_TEXT
-    if quota_left:
+    meta = email_text
+    if top and use_ai_for_text and quota_left:
+        print("Writing the email subject and intro...")
         try:
             meta = email_agent(top_dicts)
         except DailyQuotaExceeded:
@@ -186,7 +222,8 @@ def run(dry_run: bool) -> None:
     else:
         send_email(meta["subject"], html)
         # Only mark as emailed after a successful send.
-        mark_emailed([a.id for a in top])
+        if top:
+            mark_emailed([a.id for a in top])
 
     print_usage()
     print("All done! ✨")

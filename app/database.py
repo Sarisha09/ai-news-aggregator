@@ -161,20 +161,26 @@ def save_score(article_id: int, relevance: float, reason: str) -> None:
             session.commit()
 
 
-def get_articles_needing_summary(min_relevance: float, limit: int) -> list[Article]:
+def get_articles_needing_summary(
+    min_relevance: float, limit: int, since: datetime | None = None
+) -> list[Article]:
     """
     High scorers that still need a summary: scored at least min_relevance,
     not summarised, not emailed yet. Best first, at most 'limit' of them
     (no point summarising more than fit in one email).
+    If 'since' is given, only items stored after that time count.
     """
     with Session(engine) as session:
-        rows = session.scalars(
+        query = (
             select(Article)
             .where(Article.relevance >= min_relevance)
             .where(Article.summary.is_(None))
             .where(Article.emailed_at.is_(None))
-            .order_by(Article.relevance.desc())
-            .limit(limit)
+        )
+        if since is not None:
+            query = query.where(Article.created_at >= since)
+        rows = session.scalars(
+            query.order_by(Article.relevance.desc()).limit(limit)
         ).all()
         session.expunge_all()
         return list(rows)
@@ -189,19 +195,25 @@ def save_summary(article_id: int, summary: str) -> None:
             session.commit()
 
 
-def get_top_unsent(limit: int, min_relevance: float = 0) -> list[Article]:
+def get_top_unsent(
+    limit: int, min_relevance: float = 0, since: datetime | None = None
+) -> list[Article]:
     """
     The best items to email: already summarised/scored, not yet emailed,
     scoring at least min_relevance, sorted by relevance (highest first).
+    If 'since' is given, only items stored after that time count.
     """
     with Session(engine) as session:
-        rows = session.scalars(
+        query = (
             select(Article)
             .where(Article.summary.is_not(None))
             .where(Article.emailed_at.is_(None))
             .where(Article.relevance >= min_relevance)
-            .order_by(Article.relevance.desc())
-            .limit(limit)
+        )
+        if since is not None:
+            query = query.where(Article.created_at >= since)
+        rows = session.scalars(
+            query.order_by(Article.relevance.desc()).limit(limit)
         ).all()
         session.expunge_all()
         return list(rows)
