@@ -17,6 +17,7 @@ This order keeps a normal day to roughly 10 AI calls, under the free tier's
 Usage:
     python -m app.main            # scrape, score, summarise, and SEND the email
     python -m app.main --dry-run  # same, but write digest_preview.html instead
+    python -m app.main --force    # send even if today's email already went out
 """
 
 import argparse
@@ -32,18 +33,28 @@ from app.config import (
     check_required_settings,
 )
 from app.database import (
+    digest_sent_on,
     get_articles_needing_score,
     get_articles_needing_summary,
     get_feedback_examples,
     get_top_unsent,
     init_db,
     mark_emailed,
+    record_digest_sent,
     save_article,
     save_score,
     save_summary,
 )
 from app.emailer import build_html, send_email, write_preview
 from app.scrapers import scrape_all
+
+# The digest is "for" a day in India time (IST = UTC + 5:30).
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def today_ist() -> str:
+    return datetime.now(IST).strftime("%Y-%m-%d")
+
 
 # Used if we can't ask the AI for a subject/intro (e.g. out of daily quota).
 PLAIN_EMAIL_TEXT = {
@@ -161,7 +172,7 @@ def print_usage() -> None:
     print(".")
 
 
-def run(dry_run: bool) -> None:
+def run(dry_run: bool, force: bool = False) -> None:
     # --- Step 0: fail early if a required setting is missing -----------------
     problems = check_required_settings(sending_email=not dry_run)
     if problems:
@@ -173,6 +184,13 @@ def run(dry_run: bool) -> None:
     # --- Step 1: make sure the database table exists -------------------------
     print("Preparing database...")
     init_db()
+
+    # --- Once per day: if today's email already went out, stop here --------
+    # (Two timers can start this job; see digest_log in database.py.)
+    # Use --force to send anyway, e.g. for a manual test.
+    if not dry_run and not force and digest_sent_on(today_ist()):
+        print(f"Today's digest ({today_ist()}) was already sent. Nothing to do.")
+        return
 
     # --- Step 2: scrape fresh items and store the new ones -------------------
     print("Scraping sources...")
@@ -251,6 +269,7 @@ def run(dry_run: bool) -> None:
         # Only mark as emailed after a successful send.
         if top:
             mark_emailed([a.id for a in top])
+        record_digest_sent(today_ist())
 
     print_usage()
     print("All done! ✨")
@@ -263,8 +282,13 @@ def main() -> None:
         action="store_true",
         help="Write digest_preview.html instead of sending an email.",
     )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Send even if today's digest was already sent (for testing).",
+    )
     args = parser.parse_args()
-    run(dry_run=args.dry_run)
+    run(dry_run=args.dry_run, force=args.force)
 
 
 if __name__ == "__main__":

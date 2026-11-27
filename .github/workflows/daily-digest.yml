@@ -13,10 +13,23 @@
 
 name: Daily AI News Digest
 
+# GitHub's own schedule is "best effort": on busy days it can start hours
+# late or skip a day. So the job is ALSO started at 7:45 AM IST by an outside
+# timer (cron-job.org), which calls this workflow's "Run workflow" button.
+# The extra GitHub times below are backups. The app sends at most ONE email
+# per day (it remembers in the digest_log table), so extra starts are harmless.
+
 on:
   schedule:
-    - cron: "15 2 * * *"   # every day at 02:15 UTC (7:45 AM IST)
-  workflow_dispatch: {}      # lets you run it manually from the Actions tab
+    - cron: "15 2 * * *"   # 02:15 UTC = 7:45 AM IST
+    - cron: "45 2 * * *"   # backup: 8:15 AM IST
+    - cron: "30 3 * * *"   # backup: 9:00 AM IST
+  workflow_dispatch:         # "Run workflow" button + the outside timer
+    inputs:
+      force:
+        description: "Send even if today's email already went out (for testing)"
+        type: boolean
+        default: false
 
 jobs:
   send-digest:
@@ -41,4 +54,4 @@ jobs:
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
-        run: python -m app.main
+        run: python -m app.main ${{ inputs.force && '--force' || '' }}

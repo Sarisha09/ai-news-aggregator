@@ -72,6 +72,25 @@ class Article(Base):
     __table_args__ = (UniqueConstraint("url", name="uq_articles_url"),)
 
 
+class DigestLog(Base):
+    """One row per day a digest email was sent.
+
+    The daily job can be started by more than one timer (GitHub's own
+    schedule is sometimes hours late, so an outside timer starts it too).
+    Before sending, main.py checks this table so nobody ever gets two
+    emails on the same day.
+    """
+
+    __tablename__ = "digest_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # The day in India time, like "2026-11-27". Unique: one email per day.
+    sent_on: Mapped[str] = mapped_column(String(10), unique=True)
+    sent_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
 # The "engine" is our connection to the database.
 # pool_pre_ping=True quietly reconnects if a cloud DB dropped an idle connection.
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
@@ -287,3 +306,19 @@ def get_all_articles() -> list[Article]:
         ).all()
         session.expunge_all()
         return list(rows)
+
+
+def digest_sent_on(day: str) -> bool:
+    """True if a digest was already emailed on this day ("YYYY-MM-DD")."""
+    with Session(engine) as session:
+        found = session.scalar(select(DigestLog).where(DigestLog.sent_on == day))
+        return found is not None
+
+
+def record_digest_sent(day: str) -> None:
+    """Remember that today's digest went out (ignored if already recorded)."""
+    if digest_sent_on(day):
+        return
+    with Session(engine) as session:
+        session.add(DigestLog(sent_on=day))
+        session.commit()
