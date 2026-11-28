@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI News Aggregator Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a long technical report — sticky contents rail on wide screens, single reading column (~70ch), pipeline-stage colour coding */
+:root{
+  --bg:#f6f7fa; --paper:#ffffff; --ink:#17202e; --muted:#5a6477; --line:#dde2eb;
+  --accent:#2f5bd3; --accent-soft:#e7edfc; --code-bg:#eef1f6;
+  --s-collect:#0f7b6c; --s-store:#7a4fd1; --s-ai:#c2570c; --s-send:#2f5bd3;
+  --ok:#137a43; --warn:#a15c00;
+  --f-display:"Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --f-body:"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f141d; --paper:#161d29; --ink:#e6eaf2; --muted:#9aa5b8; --line:#2a3445;
+  --accent:#7d9eff; --accent-soft:#1e2a45; --code-bg:#1c2433;
+  --s-collect:#3cc4ae; --s-store:#b394ff; --s-ai:#f0965a; --s-send:#7d9eff;
+  --ok:#4fd18a; --warn:#f0b35a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f141d; --paper:#161d29; --ink:#e6eaf2; --muted:#9aa5b8; --line:#2a3445;
+  --accent:#7d9eff; --accent-soft:#1e2a45; --code-bg:#1c2433;
+  --s-collect:#3cc4ae; --s-store:#b394ff; --s-ai:#f0965a; --s-send:#7d9eff;
+  --ok:#4fd18a; --warn:#f0b35a; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.65;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.wrap{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:240px minmax(0,1fr);gap:48px;padding-block:40px 80px}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-block:24px 60px}.toc{display:none}}
+.toc{position:sticky;top:calc(env(safe-area-inset-top, 0px) + 24px);align-self:start;max-height:calc(100vh - 48px);overflow:auto;font-size:13.5px}
+.toc p{font-family:var(--f-display);font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:11.5px;color:var(--muted);margin:0 0 10px}
+.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:2px;counter-reset:t}
+.toc a{display:block;color:var(--muted);text-decoration:none;padding:4px 10px;border-radius:6px;border-left:2px solid transparent}
+.toc a:hover,.toc a:focus-visible{color:var(--ink);background:var(--accent-soft);outline:none}
+main{min-width:0;max-width:74ch}
+header.top{padding-block:8px 28px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.eyebrow{font-family:var(--f-display);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600;margin:0}
+h1{font-family:var(--f-display);font-size:clamp(30px,5vw,44px);line-height:1.1;margin:8px 0 14px;text-wrap:balance;letter-spacing:-.01em}
+h2{font-family:var(--f-display);font-size:26px;line-height:1.2;margin:56px 0 12px;text-wrap:balance;scroll-margin-top:24px;padding-top:24px;border-top:1px solid var(--line)}
+h2 .n{color:var(--muted);font-weight:500;margin-right:10px;font-variant-numeric:tabular-nums}
+h3{font-family:var(--f-display);font-size:19px;margin:32px 0 8px;text-wrap:balance}
+h4{font-size:15.5px;margin:22px 0 6px;font-weight:600}
+p{margin:0 0 14px}
+.lead{font-size:18px;color:var(--muted);margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:18px;font-size:13.5px;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:600}
+ul,ol{padding-left:22px;margin:0 0 14px}
+li{margin:4px 0}
+a{color:var(--accent)}
+code{font-family:var(--f-mono);font-size:.86em;background:var(--code-bg);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:var(--f-mono);font-size:13px;line-height:1.55;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;margin:0 0 16px}
+pre code{background:none;padding:0;font-size:inherit}
+.tablebox{overflow-x:auto;margin:0 0 18px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-display);font-weight:600;font-size:13px;letter-spacing:.02em;color:var(--muted);background:var(--code-bg)}
+tr:last-child td{border-bottom:none}
+.note{background:var(--accent-soft);border-radius:8px;padding:12px 16px;margin:0 0 16px;font-size:15px}
+.note b{color:var(--accent)}
+.stage{display:inline-block;font-family:var(--f-display);font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid currentColor;margin-right:6px;vertical-align:2px}
+.collect{color:var(--s-collect)}.store{color:var(--s-store)}.ai{color:var(--s-ai)}.send{color:var(--s-send)}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 18px}
+.flow div{background:var(--paper);border:1px solid var(--line);border-top:3px solid currentColor;border-radius:8px;padding:10px 12px;font-size:13.5px;line-height:1.45}
+.flow div strong{display:block;font-family:var(--f-display);font-size:14.5px;margin-bottom:2px}
+.flow div span{color:var(--muted)}
+.qa details{border:1px solid var(--line);border-radius:8px;background:var(--paper);margin:0 0 8px}
+.qa summary{cursor:pointer;padding:10px 14px;font-weight:600;font-size:15px}
+.qa summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.qa details>div{padding:0 14px 12px;color:var(--ink)}
+.qa details>div p:last-child{margin:0}
+.mermaid{background:var(--paper)!important;text-align:center}
+footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+html{scroll-behavior:smooth}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <p>Contents</p>
+  <ol>
+    <li><a href="#overview">1. Overview</a></li>
+    <li><a href="#architecture">2. Architecture</a></li>
+    <li><a href="#stack">3. Tech stack</a></li>
+    <li><a href="#files">4. Project files</a></li>
+    <li><a href="#timeline">5. How it was built</a></li>
+    <li><a href="#config">6. config.py</a></li>
+    <li><a href="#scrapers">7. scrapers.py</a></li>
+    <li><a href="#database">8. database.py</a></li>
+    <li><a href="#agents">9. agents.py</a></li>
+    <li><a href="#emailer">10. emailer.py</a></li>
+    <li><a href="#main">11. main.py</a></li>
+    <li><a href="#dashboard">12. dashboard.py</a></li>
+    <li><a href="#deploy">13. Deployment</a></li>
+    <li><a href="#security">14. Security</a></li>
+    <li><a href="#quota">15. Free-tier budget</a></li>
+    <li><a href="#problems">16. Problems &amp; fixes</a></li>
+    <li><a href="#dayrun">17. One day, step by step</a></li>
+    <li><a href="#viva">18. Viva questions</a></li>
+    <li><a href="#future">19. Future work</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <p class="eyebrow">Project report · Python · Generative AI</p>
+  <h1>AI News Aggregator</h1>
+  <p class="lead">A Python application that collects AI news and podcast episodes every morning, uses a large language model to rank them against the reader's interests, summarises the best ones, and emails a digest to a list of people. A web dashboard shows everything it collected. Everything runs on free cloud services.</p>
+  <div class="meta">
+    <span>Language: <b>Python 3.12</b></span>
+    <span>Code size: <b>~1,700 lines in 8 files</b></span>
+    <span>AI model: <b>Google Gemini (free tier)</b></span>
+    <span>Running cost: <b>₹0</b></span>
+    <span>Inspired by: <b>Dave Ebbelaar's End-to-End GenAI Project</b></span>
+  </div>
+</header>
+
+<!-- 1 -->
+<h2 id="overview"><span class="n">1</span>Overview</h2>
+<h3>The problem</h3>
+<p>AI news moves very fast. New models, tools and tutorials appear every day across company blogs, YouTube channels, podcasts and forums like Hacker News. Checking 15+ sources by hand every day takes a lot of time, and most of what you find isn't relevant to you.</p>
+<h3>The solution</h3>
+<p>An automated "personal news editor" that, every morning, without anyone running it:</p>
+<ol>
+  <li><b>Collects</b> everything new from 15+ sources (the last 24 hours only).</li>
+  <li><b>Stores</b> it in a database, skipping anything already seen.</li>
+  <li><b>Scores</b> each item from 0 to 10 using AI, based on a written description of the reader's interests, and writes a one-line "why you'd care" note.</li>
+  <li><b>Summarises</b> only the best items in 2–3 sentences.</li>
+  <li><b>Emails</b> a clean, ranked digest to every person on the list at about 8:00 AM IST.</li>
+</ol>
+<p>A <b>Streamlit web dashboard</b> lets the reader browse every collected item, filter and search, see statistics, and vote 👍/👎. The votes are fed back into the AI so it learns the reader's taste over time.</p>
+<h3>Key features at a glance</h3>
+<div class="tablebox"><table>
+<tr><th>Feature</th><th>What it means</th></tr>
+<tr><td>15+ sources</td><td>8 YouTube channels (5 AI channels + Raj Shamani, Joe Rogan, Andrew Huberman), 8 blogs/feeds, plus the Anthropic news page</td></tr>
+<tr><td>Personalised ranking</td><td>An AI "Curator" scores items against a plain-English interest profile</td></tr>
+<tr><td>"Why you'd care" line</td><td>Every item in the email explains in one sentence why it matters to the reader</td></tr>
+<tr><td>Learns from votes</td><td>👍/👎 votes in the dashboard are shown to the AI as examples next time</td></tr>
+<tr><td>Email every day</td><td>Normal digest, a "quiet day" digest (best 3 items), or a short note — never a missed day</td></tr>
+<tr><td>Multiple recipients</td><td>Each person gets a separate copy, so nobody sees the others' addresses</td></tr>
+<tr><td>Failure-safe</td><td>If a source is down or the AI is overloaded, the run still finishes and sends something correct</td></tr>
+<tr><td>Free to run</td><td>Gemini free tier, Neon free Postgres, GitHub Actions free minutes, Streamlit Community Cloud</td></tr>
+<tr><td>Dry-run mode</td><td><code>--dry-run</code> writes the email to an HTML file instead of sending it, for testing</td></tr>
+</table></div>
+
+<!-- 2 -->
+<h2 id="architecture"><span class="n">2</span>System architecture</h2>
+<p>The app is a <b>pipeline</b>: data flows through four stages, one after the other. Each stage lives in its own Python file, and one file (<code>main.py</code>) runs them in order.</p>
+<div class="flow">
+  <div class="collect"><strong>1 · Collect</strong><span>scrapers.py reads RSS feeds, YouTube and web pages</span></div>
+  <div class="store"><strong>2 · Store</strong><span>database.py saves to PostgreSQL, skips duplicates</span></div>
+  <div class="ai"><strong>3 · Think</strong><span>agents.py asks Gemini to score and summarise</span></div>
+  <div class="send"><strong>4 · Deliver</strong><span>emailer.py builds HTML and sends via Gmail</span></div>
+</div>
+<p>And this is how the services are connected in the cloud:</p>
+<pre class="mermaid">
+flowchart TD
+    GA["GitHub Actions<br/>cron 02:15 UTC = 7:45 AM IST"] -->|runs python -m app.main| M[main.py]
+    S["Sources<br/>YouTube · Blogs · HN · Anthropic"] -->|scrapers.py| M
+    M <-->|SQLAlchemy| DB[("Neon PostgreSQL<br/>table: articles")]
+    M <-->|"OpenAI SDK → Gemini API"| G["Google Gemini<br/>score + summarise"]
+    M -->|"smtplib, SSL :465"| GM["Gmail SMTP"]
+    GM --> I["4 inboxes ~8:00 AM"]
+    D["Streamlit Cloud<br/>dashboard.py"] <-->|same DATABASE_URL| DB
+    U["Reader 👍/👎"] --> D
+</pre>
+<p>The <b>database is the meeting point</b>: the daily job writes to it, and the dashboard reads from it and writes votes back. The two never talk to each other directly.</p>
+
+<!-- 3 -->
+<h2 id="stack"><span class="n">3</span>Tech stack and why each was chosen</h2>
+<div class="tablebox"><table>
+<tr><th>Tool / library</th><th>Used for</th><th>Why this one</th></tr>
+<tr><td><b>Python 3.12</b></td><td>Whole project</td><td>Simple to read, best ecosystem for AI and scraping</td></tr>
+<tr><td><code>feedparser</code></td><td>Reading RSS/Atom feeds</td><td>Standard library for feeds; turns XML into Python objects</td></tr>
+<tr><td><code>requests</code></td><td>Downloading pages and feeds</td><td>Lets us send a browser-like User-Agent header so sites don't block us</td></tr>
+<tr><td><code>trafilatura</code></td><td>Turning a web page into clean text (markdown) and reading its publish date</td><td>Removes menus, ads and footers, keeps only the article</td></tr>
+<tr><td><code>beautifulsoup4</code></td><td>Finding article links on the Anthropic news page</td><td>Easy HTML parsing</td></tr>
+<tr><td><code>youtube-transcript-api</code></td><td>Fetching video transcripts</td><td>Free, no API key needed</td></tr>
+<tr><td><code>SQLAlchemy 2.0</code></td><td>Talking to the database with Python classes (ORM)</td><td>No raw SQL strings; works with PostgreSQL and SQLite</td></tr>
+<tr><td><code>psycopg 3</code></td><td>PostgreSQL driver</td><td>Modern, fast driver that SQLAlchemy uses underneath</td></tr>
+<tr><td><b>PostgreSQL (Neon)</b></td><td>Storing articles</td><td>Real relational database; Neon's free plan needs no server</td></tr>
+<tr><td><code>openai</code> SDK</td><td>Calling the language model</td><td>Pointed at Gemini's OpenAI-compatible URL, so the same code could switch to OpenAI later</td></tr>
+<tr><td><b>Google Gemini</b></td><td>Scoring, summarising, writing the subject line</td><td>Has a free tier; supports JSON output</td></tr>
+<tr><td><code>smtplib</code> + Gmail</td><td>Sending the email</td><td>Built into Python; Gmail App Passwords are free</td></tr>
+<tr><td><code>python-dotenv</code></td><td>Loading secrets from a <code>.env</code> file locally</td><td>Keeps passwords out of the code</td></tr>
+<tr><td><code>streamlit</code> + <code>pandas</code></td><td>The web dashboard</td><td>Web apps in pure Python, no HTML/JS needed</td></tr>
+<tr><td><b>GitHub Actions</b></td><td>Running the job every morning</td><td>Free scheduled "cron" jobs in the cloud</td></tr>
+<tr><td><b>Streamlit Community Cloud</b></td><td>Hosting the dashboard</td><td>Free hosting straight from a GitHub repo</td></tr>
+<tr><td><b>Docker</b> (optional)</td><td>Running Postgres on a laptop</td><td><code>docker-compose.yml</code> starts a local database with one command</td></tr>
+</table></div>
+
+<!-- 4 -->
+<h2 id="files"><span class="n">4</span>Project files</h2>
+<pre><code>ai-news-aggregator/
+├── app/
+│   ├── __init__.py        # makes "app" a Python package
+│   ├── config.py          # ALL settings: sources, interests, limits (207 lines)
+│   ├── scrapers.py        # collects items from every source        (299 lines)
+│   ├── database.py        # the Article table + read/write helpers  (289 lines)
+│   ├── agents.py          # the 3 AI agents + retry/quota logic     (248 lines)
+│   ├── emailer.py         # builds the HTML email and sends it      (129 lines)
+│   └── main.py            # the conductor: runs every step in order (271 lines)
+├── dashboard.py           # the Streamlit web app                   (255 lines)
+├── requirements.txt       # list of Python libraries to install
+├── .env.example           # template for secrets (no real values)
+├── .env                   # real secrets — git-ignored, never uploaded
+├── .gitignore             # tells Git which files to never commit
+├── docker-compose.yml     # local PostgreSQL for development
+├── Dockerfile             # optional: run the app in a container
+├── README.md              # setup guide
+└── .github/workflows/
+    └── daily-digest.yml   # the GitHub Actions schedule</code></pre>
+<div class="note"><b>Design principle:</b> one file, one job. Scraping code knows nothing about email; the email code knows nothing about databases. <code>main.py</code> is the only file that connects them. This is called <i>separation of concerns</i>, and it makes each part easy to test and change.</div>
+
+<!-- 5 -->
+<h2 id="timeline"><span class="n">5</span>How it was built, phase by phase</h2>
+<div class="tablebox"><table>
+<tr><th>Phase</th><th>What was done</th></tr>
+<tr><td>1. Plan &amp; scaffold</td><td>Decided the pipeline (collect → store → AI → email), created the folder structure, <code>requirements.txt</code>, <code>.env.example</code>, <code>.gitignore</code>, Docker files and README.</td></tr>
+<tr><td>2. Scrapers</td><td>Wrote readers for YouTube RSS + transcripts, OpenAI's RSS, and the Anthropic news page. Fixed feeds returning 0 items (needed a browser User-Agent).</td></tr>
+<tr><td>3. Database</td><td>Created the <code>articles</code> table with a unique URL so nothing is stored twice.</td></tr>
+<tr><td>4. AI agents</td><td>Connected the OpenAI SDK to Gemini. Built the Digest, Curator and Email agents with JSON output and retries.</td></tr>
+<tr><td>5. Email</td><td>Built the HTML email and set up Gmail with an App Password. First real email sent.</td></tr>
+<tr><td>6. First improvements</td><td>More sources (DeepMind, Hugging Face, Simon Willison, better YouTube channels), a detailed interest profile, a minimum score, and the "why you'd care" line.</td></tr>
+<tr><td>7. Quota redesign</td><td>Hit Gemini's 20-requests/day limit. Redesigned to score 15 items per request and summarise only the top items: from 40+ requests a day down to ~10.</td></tr>
+<tr><td>8. Dashboard</td><td>Built the Streamlit web app with filters, stats and 👍/👎 voting; votes feed back into scoring.</td></tr>
+<tr><td>9. Deployment</td><td>Neon database, private GitHub repo, encrypted GitHub Secrets, GitHub Actions schedule at 7:45 AM IST, Streamlit Cloud hosting.</td></tr>
+<tr><td>10. Reliability</td><td>Email every day (quiet-day fallback), multiple recipients, and correct behaviour when Gemini is down.</td></tr>
+<tr><td>11. More content</td><td>Added Google Developers, LangChain, Latent Space, Hacker News, and the Raj Shamani, Joe Rogan and Andrew Huberman podcasts; widened interests to non-AI podcast topics.</td></tr>
+</table></div>
+
+<!-- 6 -->
+<h2 id="config"><span class="n">6</span><code>config.py</code> — all settings in one place</h2>
+<p>Every value someone might want to change lives here, so nobody has to dig through the logic files. It has six parts.</p>
+<h3>6.1 Secrets (read from the environment)</h3>
+<p><code>load_dotenv()</code> reads the local <code>.env</code> file into environment variables. On GitHub Actions there is no <code>.env</code>; the same variables come from GitHub Secrets. The code reads them the same way in both places with <code>os.getenv(...)</code>:</p>
+<div class="tablebox"><table>
+<tr><th>Variable</th><th>Holds</th></tr>
+<tr><td><code>LLM_API_KEY</code></td><td>Gemini API key from Google AI Studio</td></tr>
+<tr><td><code>DATABASE_URL</code></td><td>Neon PostgreSQL connection string (includes the DB password)</td></tr>
+<tr><td><code>SMTP_USER</code></td><td>The Gmail address that sends the email</td></tr>
+<tr><td><code>SMTP_PASSWORD</code></td><td>A 16-character Gmail <i>App Password</i> (not the normal password)</td></tr>
+<tr><td><code>EMAIL_TO</code></td><td>Recipients, comma-separated</td></tr>
+<tr><td><code>DASHBOARD_PASSWORD</code></td><td>Password for the online dashboard</td></tr>
+</table></div>
+<p><b>URL normalisation:</b> Neon gives a URL starting with <code>postgresql://</code>, but SQLAlchemy needs to know which driver to use. The code rewrites the start to <code>postgresql+psycopg://</code> automatically, so the URL can be pasted exactly as Neon shows it.</p>
+<h3>6.2 LLM settings</h3>
+<ul>
+  <li><code>LLM_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"</code> — Gemini's OpenAI-compatible endpoint.</li>
+  <li><code>LLM_MODEL = "gemini-3.5-flash"</code> — the older <code>gemini-2.5-flash</code> was retired for new users (it returned a 404 error), so the project moved to 3.5.</li>
+  <li><code>LLM_PAUSE_SECONDS = 4</code> — wait 4 s before every AI call to respect per-minute limits.</li>
+  <li><code>LLM_MAX_RETRIES = 5</code> — retry a failed call up to 5 times.</li>
+  <li><code>CURATOR_BATCH_SIZE = 15</code> — score 15 items in a single AI request.</li>
+</ul>
+<h3>6.3 Sources</h3>
+<p><code>YOUTUBE_CHANNELS</code> is a list of channel IDs (8 channels). <code>RSS_FEEDS</code> is a dictionary of <code>"name": "feed URL"</code> (8 feeds). <code>ANTHROPIC_NEWS_URL</code> is scraped separately. <code>LOOKBACK_HOURS = 24</code> keeps only the last day.</p>
+<div class="tablebox"><table>
+<tr><th>Source</th><th>Type</th><th>Why it's included</th></tr>
+<tr><td>Dave Ebbelaar, Sam Witteveen, Matthew Berman, AI Explained, Two Minute Papers</td><td>YouTube</td><td>Hands-on AI tutorials, model tests, research explainers</td></tr>
+<tr><td>Raj Shamani, Joe Rogan, Andrew Huberman</td><td>YouTube podcasts</td><td>Business, health, science and self-improvement episodes</td></tr>
+<tr><td>OpenAI, Google DeepMind</td><td>RSS</td><td>Official model and product launches</td></tr>
+<tr><td>Google Developers</td><td>RSS</td><td>New Gemini API features</td></tr>
+<tr><td>Hugging Face, LangChain</td><td>RSS</td><td>Open-source models, agent and RAG tutorials</td></tr>
+<tr><td>Latent Space, Simon Willison</td><td>RSS</td><td>Practical AI-engineering writing</td></tr>
+<tr><td>Hacker News</td><td>RSS (hnrss.org)</td><td>Only AI stories with 100+ points</td></tr>
+<tr><td>Anthropic</td><td>Web page scraping</td><td>No RSS feed exists</td></tr>
+</table></div>
+<h3>6.4 The interest profile (<code>USER_PROFILE</code>)</h3>
+<p>A plain-English paragraph that the AI reads before scoring. It describes the reader (a beginner Python developer) and gives three score bands with concrete examples:</p>
+<ul>
+  <li><b>8–10 (must-read):</b> tutorials buildable this week, new usable models/API features, practical prompting/agents/RAG tips.</li>
+  <li><b>4–7 (worth a look):</b> big launches, open-source tools, and non-AI podcast topics (business, careers, money, health, science, productivity).</li>
+  <li><b>0–3 (skip):</b> dry company news (IPOs, funding), policy/legal, heavy theory with no code, crypto/marketing.</li>
+</ul>
+<p>Concrete examples work much better than vague words like "interesting", because the model can compare each item against them.</p>
+<h3>6.5 Email settings</h3>
+<ul>
+  <li><code>TOP_N_ITEMS = 8</code> — maximum items in one email.</li>
+  <li><code>MIN_RELEVANCE = 5</code> — items scoring 5+ count as "worth reading".</li>
+  <li><code>QUIET_DAY_ITEMS = 3</code> — on a quiet day, send this many of the day's best items anyway.</li>
+  <li><code>DRY_RUN_OUTPUT_FILE = "digest_preview.html"</code>.</li>
+</ul>
+<h3>6.6 <code>check_required_settings()</code></h3>
+<p>Returns a list of missing settings so the program stops early with a friendly message ("SMTP_PASSWORD is not set...") instead of crashing halfway. Email settings are only required when actually sending, not in dry-run mode.</p>
+
+<!-- 7 -->
+<h2 id="scrapers"><span class="n">7</span><code>scrapers.py</code> — collecting the news <span class="stage collect">Collect</span></h2>
+<p>Every scraper returns a list of plain Python dictionaries with the same five keys, so the rest of the program can treat all sources the same way:</p>
+<pre><code>{
+  "url": "https://...",            # unique link, used to detect duplicates
+  "source": "youtube",             # which source it came from
+  "title": "...",
+  "published_at": datetime(UTC),   # timezone-aware date
+  "content_md": "..."              # the text, as markdown
+}</code></pre>
+<h3>7.1 Helper functions</h3>
+<ul>
+  <li><code>_now_utc()</code> — current time in UTC. Everything uses UTC so timezones never get mixed up.</li>
+  <li><code>_is_recent(date)</code> — true if the date is within the last 24 hours.</li>
+  <li><code>_struct_time_to_utc()</code> — feedparser gives dates as <code>time.struct_time</code>; this converts them to Python <code>datetime</code>.</li>
+  <li><code>_fetch_feed(url)</code> — downloads a feed with <code>requests</code> using a browser-like <code>User-Agent</code>, then parses it with feedparser. <b>Why:</b> OpenAI and YouTube rejected feedparser's default user-agent and silently returned zero items.</li>
+  <li><code>_clean_to_markdown(url)</code> — uses trafilatura to download a page and keep only the main article text. Any failure returns an empty string so one bad page never crashes the run.</li>
+</ul>
+<h3>7.2 YouTube — <code>scrape_youtube()</code></h3>
+<ol>
+  <li>Every channel has a free public feed: <code>youtube.com/feeds/videos.xml?channel_id=...</code>.</li>
+  <li>For each video from the last 24 h, it tries to fetch the transcript with <code>youtube-transcript-api</code> (the helper supports both the old and new versions of the library).</li>
+  <li><b>Fallback chain for content:</b> transcript → video description → title. YouTube blocks transcript requests from cloud servers like GitHub Actions (an "IpBlocked" error), so the description, which usually lists the topics, is the real-world source in the cloud.</li>
+</ol>
+<h3>7.3 Blogs — <code>scrape_rss_feeds()</code></h3>
+<p>Loops over the <code>RSS_FEEDS</code> dictionary. For each entry, it reads the date (<code>published</code> or <code>updated</code>), skips anything older than 24 h <b>or without a date</b>, and downloads the full article text. The dictionary key (e.g. <code>"langchain"</code>) becomes the item's <code>source</code>.</p>
+<div class="note"><b>Why "no date = skip":</b> without a date we can't tell if a post is new. That's why Google's main developer blog feed (which has no dates) was replaced with Google's dated developers feed.</div>
+<h3>7.4 Anthropic — <code>scrape_anthropic()</code></h3>
+<p>Anthropic has no RSS feed, so the scraper works like a person browsing:</p>
+<ol>
+  <li>Download <code>anthropic.com/news</code> and use BeautifulSoup to find every link starting with <code>/news/</code>.</li>
+  <li><b>Skip category pages.</b> Links like <code>/news/product</code> are categories, not posts. Real posts have hyphenated slugs (<code>/news/claude-new-model</code>), so slugs without a hyphen are skipped.</li>
+  <li>Open each post and read its real publish date from the page's metadata with <code>trafilatura.extract_metadata</code>. (An earlier version stamped every post with "now", which was wrong.)</li>
+  <li>Anthropic dates are by <i>day</i> only, so posts dated on or after yesterday's date are kept. If the same post is seen two days in a row, the database's duplicate check stops it from being emailed twice.</li>
+</ol>
+<h3>7.5 <code>scrape_all()</code></h3>
+<p>Runs the three scrapers one after another. Each is wrapped in <code>try/except</code>, so <b>if one source fails, the others still run</b>.</p>
+
+<!-- 8 -->
+<h2 id="database"><span class="n">8</span><code>database.py</code> — storing the news <span class="stage store">Store</span></h2>
+<h3>8.1 The <code>Article</code> table</h3>
+<p>Defined as a Python class with SQLAlchemy 2.0's declarative style. SQLAlchemy turns it into a real PostgreSQL table called <code>articles</code>.</p>
+<div class="tablebox"><table>
+<tr><th>Column</th><th>Type</th><th>Meaning</th></tr>
+<tr><td><code>id</code></td><td>Integer, primary key</td><td>Auto-increasing row number</td></tr>
+<tr><td><code>url</code></td><td>Text, <b>unique</b></td><td>The link. The unique rule makes duplicates impossible</td></tr>
+<tr><td><code>source</code></td><td>Text</td><td>youtube, openai, hackernews...</td></tr>
+<tr><td><code>title</code></td><td>Text</td><td>Headline</td></tr>
+<tr><td><code>published_at</code></td><td>DateTime (with timezone)</td><td>When the source published it</td></tr>
+<tr><td><code>content_md</code></td><td>Text</td><td>Full article text / transcript / description</td></tr>
+<tr><td><code>relevance</code></td><td>Float, nullable</td><td>AI score 0–10. <code>NULL</code> = not scored yet</td></tr>
+<tr><td><code>reason</code></td><td>Text, nullable</td><td>The "why you'd care" sentence</td></tr>
+<tr><td><code>summary</code></td><td>Text, nullable</td><td>The 2–3 sentence AI summary</td></tr>
+<tr><td><code>feedback</code></td><td>Integer, nullable</td><td>Reader vote: 1 = 👍, −1 = 👎, <code>NULL</code> = no vote</td></tr>
+<tr><td><code>emailed_at</code></td><td>DateTime, nullable</td><td>When it was emailed. <code>NULL</code> = not sent yet</td></tr>
+<tr><td><code>created_at</code></td><td>DateTime</td><td>When our app stored it</td></tr>
+</table></div>
+<div class="note"><b>Smart idea — NULL as a to-do list:</b> the empty columns tell the program what's left to do. <code>relevance IS NULL</code> means "needs scoring", <code>summary IS NULL</code> means "needs summary", <code>emailed_at IS NULL</code> means "not sent yet". If a run stops halfway (for example, the AI limit runs out), the next run simply continues where it left off.</div>
+<h3>8.2 Functions</h3>
+<div class="tablebox"><table>
+<tr><th>Function</th><th>What it does</th></tr>
+<tr><td><code>init_db()</code></td><td>Creates the table if missing (<code>create_all</code>) and adds any new columns to an older table (<code>_add_missing_columns</code>)</td></tr>
+<tr><td><code>_add_missing_columns()</code></td><td>A tiny migration helper. <code>create_all</code> never changes an existing table, so when <code>reason</code> and <code>feedback</code> were added later, this inspects the table and runs <code>ALTER TABLE articles ADD COLUMN ...</code></td></tr>
+<tr><td><code>save_article(item)</code></td><td>Inserts one item; if the URL already exists it skips it and returns <code>None</code></td></tr>
+<tr><td><code>get_articles_needing_score()</code></td><td>All rows where <code>relevance</code> is NULL</td></tr>
+<tr><td><code>save_score(id, score, reason)</code></td><td>Saves the curator's result</td></tr>
+<tr><td><code>get_articles_needing_summary(min, limit, since)</code></td><td>High scorers without a summary, best first, limited to what fits in one email</td></tr>
+<tr><td><code>save_summary(id, text)</code></td><td>Saves the digest agent's summary</td></tr>
+<tr><td><code>get_top_unsent(limit, min, since)</code></td><td>Best scored, not-yet-emailed items (also items whose summary failed, so an outage never empties the email)</td></tr>
+<tr><td><code>mark_emailed(ids)</code></td><td>Stamps <code>emailed_at</code> so items are never sent twice</td></tr>
+<tr><td><code>set_feedback(id, value)</code></td><td>Saves a 👍/👎 vote from the dashboard</td></tr>
+<tr><td><code>get_feedback_examples()</code></td><td>Returns titles the reader liked/disliked, for the AI</td></tr>
+<tr><td><code>get_all_articles()</code></td><td>Everything for the dashboard (skips the big <code>content_md</code> column to load faster)</td></tr>
+</table></div>
+<p>The engine is created with <code>pool_pre_ping=True</code>: before using a saved connection, SQLAlchemy checks it's still alive. This matters because Neon's free database "sleeps" when idle and drops old connections.</p>
+
+<!-- 9 -->
+<h2 id="agents"><span class="n">9</span><code>agents.py</code> — the AI brain <span class="stage ai">Think</span></h2>
+<h3>9.1 Connecting to Gemini through the OpenAI SDK</h3>
+<pre><code>client = OpenAI(
+    api_key=LLM_API_KEY,
+    base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+    timeout=60,      # give up on one request after 60 s
+    max_retries=0,   # our own loop handles retries
+)</code></pre>
+<p>Google offers an endpoint that speaks the same "language" as OpenAI's API. So we use the familiar OpenAI library but send requests to Gemini. Switching to OpenAI later would only need a different URL and key.</p>
+<ul>
+  <li><b>Lazy client:</b> the client is created on first use (<code>_get_client()</code>), not when the file is imported. The newer OpenAI SDK crashes if created without a key; this way the program can first show the friendly "please set LLM_API_KEY" message.</li>
+  <li><b>timeout=60:</b> the default is 10 minutes, which once made a test hang.</li>
+</ul>
+<h3>9.2 The core helper: <code>_ask_llm_json()</code></h3>
+<ol>
+  <li>Waits 4 s (<code>LLM_PAUSE_SECONDS</code>) before every call to stay under per-minute limits.</li>
+  <li>Sends a <b>system prompt</b> (the role and rules) and a <b>user prompt</b> (the data).</li>
+  <li>Asks for <b>JSON output</b> with <code>response_format={"type": "json_object"}</code> and uses <code>temperature=0.3</code> (low = consistent, less random).</li>
+  <li>Parses the reply with <code>json.loads()</code> into a Python dictionary.</li>
+  <li><b>Errors:</b>
+    <ul>
+      <li>If the error is the <b>daily</b> limit (a 429 error that mentions "per day"), it raises <code>DailyQuotaExceeded</code> immediately, because retrying is pointless until tomorrow.</li>
+      <li>Any other error (a per-minute 429, or a 503 "server busy") → wait longer each time (8 s, 16 s, 24 s...) and retry, up to 5 times. This is called <i>backoff</i>.</li>
+      <li>If all retries fail, it returns <code>{}</code>, and the caller handles that gracefully.</li>
+    </ul>
+  </li>
+  <li>Counts successes (<code>calls_made</code>) and failures (<code>failed_attempts</code>) separately and prints them at the end of the run.</li>
+</ol>
+<h3>9.3 Agent 1 — Curator (scoring)</h3>
+<p><code>curator_agent(items, liked, disliked)</code> scores <b>up to 15 items in one request</b>.</p>
+<ul>
+  <li>For each item it sends the id, the title and only the <b>first 800 characters</b> of content, which is enough to judge relevance and keeps the prompt small.</li>
+  <li>The system prompt contains the full <code>USER_PROFILE</code> plus the reader's past 👍/👎 titles as examples ("score similar ones higher/lower").</li>
+  <li>It asks for one short "why you'd care" sentence per item (max 20 words), addressed to the reader as "you".</li>
+  <li>Expected reply: <code>{"scores": [{"id": 12, "relevance": 8, "reason": "..."}]}</code></li>
+  <li>Validation: bad entries are skipped (so they're retried next run), and scores are clamped to the 0–10 range.</li>
+</ul>
+<h3>9.4 Agent 2 — Digest (summarising)</h3>
+<p><code>digest_agent(title, content)</code> sends up to 6,000 characters and asks for a 2–3 sentence summary for a busy developer: <code>{"summary": "..."}</code>. It is called <b>only for items that will actually be emailed</b>, never for all items, to save quota.</p>
+<h3>9.5 Agent 3 — Email writer</h3>
+<p><code>email_agent(items)</code> reads the day's top items and writes a catchy subject line and a warm 1–2 sentence intro: <code>{"subject": "...", "intro": "..."}</code>. If anything fails, it falls back to "Your Daily AI News Digest".</p>
+<div class="note"><b>Why JSON?</b> Free-form AI text is hard for a program to use reliably. Asking for JSON with fixed keys means the code can read <code>result["relevance"]</code> directly, and validate it.</div>
+
+<!-- 10 -->
+<h2 id="emailer"><span class="n">10</span><code>emailer.py</code> — the email <span class="stage send">Deliver</span></h2>
+<h3>10.1 <code>build_html(subject, intro, items)</code></h3>
+<p>Builds the email as HTML. Each item is a card showing: source label with emoji (e.g. "🦜 LangChain"), the score ("8/10"), the clickable title, the summary, and a blue "💡 why you'd care" box.</p>
+<p><b>Inline styles on purpose:</b> email apps like Gmail ignore <code>&lt;style&gt;</code> blocks, so every style is written directly on each element (<code>style="..."</code>).</p>
+<h3>10.2 <code>send_email(subject, html)</code></h3>
+<ol>
+  <li>Splits <code>EMAIL_TO</code> by commas into a list (<code>recipients()</code>).</li>
+  <li>Opens one secure connection to Gmail: <code>smtplib.SMTP_SSL("smtp.gmail.com", 465)</code>, and logs in with the App Password.</li>
+  <li>Sends a <b>separate email to each person</b>, so nobody sees the others' addresses (better than CC).</li>
+  <li>Prints only "sent to 4 recipient(s)", never the addresses, because GitHub Actions logs could be seen by others.</li>
+</ol>
+<h3>10.3 <code>write_preview()</code></h3>
+<p>In <code>--dry-run</code> mode, saves the HTML to <code>digest_preview.html</code> to open in a browser, instead of sending.</p>
+
+<!-- 11 -->
+<h2 id="main"><span class="n">11</span><code>main.py</code> — the conductor</h2>
+<p>Started with <code>python -m app.main</code> (or <code>--dry-run</code>, parsed with <code>argparse</code>). The <code>run()</code> function does:</p>
+<ol>
+  <li><b>Step 0 — check settings.</b> Stops with a clear list if anything required is missing.</li>
+  <li><b>Step 1 — <code>init_db()</code>.</b> Makes sure the table exists.</li>
+  <li><b>Step 2 — scrape and store.</b> <code>scrape_all()</code>, then <code>save_article()</code> for each; prints how many were new vs duplicates.</li>
+  <li><b>Step 3 — score.</b> <code>score_new_items()</code> takes every unscored article, splits them into batches of 15, and calls the Curator with your votes as examples.</li>
+  <li><b>Step 4 — summarise.</b> <code>summarise_top_items()</code> summarises only items scoring 5+, at most 8.</li>
+  <li><b>Step 5 — choose what to send</b> (decision logic below).</li>
+  <li><b>Step 6 — write subject/intro, then send (or preview)</b>, and <code>mark_emailed()</code> only after a successful send.</li>
+</ol>
+<h3>11.1 Step 5 decision logic — "an email every day"</h3>
+<div class="tablebox"><table>
+<tr><th>Situation</th><th>What gets sent</th></tr>
+<tr><td>Some items scored 5+</td><td>Normal digest, up to 8 items, AI-written subject</td></tr>
+<tr><td>Nothing scored 5+ (quiet day)</td><td>Best 3 items from <b>this run only</b> (stored in the last 20 h), subject "(quiet day)"</td></tr>
+<tr><td>News came in but the AI couldn't score it</td><td>"Delayed today" note; items are scored in the next run</td></tr>
+<tr><td>No new news at all</td><td>"No new stories today" note</td></tr>
+</table></div>
+<p><b>Why "last 20 hours" for quiet days?</b> The job runs every 24 h. A 20-hour window includes only that morning's items, so old low-scoring items from previous days never come back.</p>
+<p><b>If summaries fail</b> (e.g. Gemini returns 503 "overloaded"), the item is still sent, with <code>short_excerpt()</code>: the first ~300 characters of the article, cleaned of markdown symbols.</p>
+<p><b>If the daily AI limit is hit</b> (<code>DailyQuotaExceeded</code>), the remaining AI steps are skipped, the email still goes out with what's ready, and the leftovers are processed next run.</p>
+
+<!-- 12 -->
+<h2 id="dashboard"><span class="n">12</span><code>dashboard.py</code> — the web app</h2>
+<p>Built with Streamlit. <b>Key idea:</b> Streamlit re-runs the whole script from top to bottom every time you click something, and redraws the page.</p>
+<h3>12.1 Loading secrets on Streamlit Cloud</h3>
+<p>On Streamlit Cloud, secrets live in <code>st.secrets</code>. The first lines copy them into environment variables <b>before</b> <code>app.config</code> is imported. Without this, the config found no <code>DATABASE_URL</code> and tried to connect to <code>localhost</code>, which crashed the online app (a real bug that was found and fixed).</p>
+<h3>12.2 Password protection</h3>
+<p><code>password_ok()</code> shows a password box until the right password is typed. The comparison uses <code>hmac.compare_digest()</code>, which takes the same time whether the guess is close or not. This prevents <i>timing attacks</i> (guessing a password by measuring response time). The result is remembered in <code>st.session_state</code>.</p>
+<h3>12.3 Features</h3>
+<ul>
+  <li><b>Sidebar filters:</b> time period (default 7 days), sources, minimum score, votes (liked/disliked/unvoted), title search, sort order.</li>
+  <li><b>Metric tiles:</b> Items shown, Scored 5+, Emailed, Your votes (👍 / 👎).</li>
+  <li><b>📰 News tab:</b> a card per item with source, score, date, title link, summary, 💡 reason, and 👍/👎 buttons. Clicking a vote saves it (<code>set_feedback</code>) and refreshes (<code>st.rerun()</code>); clicking again undoes it. "Show more" loads 30 at a time.</li>
+  <li><b>📊 Stats tab:</b> items per source, score distribution, average score per source (a source that always scores low is one to drop), items per day.</li>
+</ul>
+<h3>12.4 The feedback loop</h3>
+<pre class="mermaid">
+flowchart LR
+    A["You vote 👍/👎<br/>in the dashboard"] --> B[("feedback column<br/>in Neon")]
+    B --> C["Next morning:<br/>get_feedback_examples()"]
+    C --> D["Curator prompt:<br/>'reader LIKED these...'"]
+    D --> E["Better scores<br/>over time"]
+</pre>
+
+<!-- 13 -->
+<h2 id="deploy"><span class="n">13</span>Deployment — how everything was connected</h2>
+<h3>13.1 Neon (database)</h3>
+<ol>
+  <li>Created a free Neon project "AI NEWS" in region AWS US East (N. Virginia).</li>
+  <li>Copied its connection string into <code>.env</code> as <code>DATABASE_URL</code>.</li>
+  <li>Ran <code>init_db()</code> once, which created the <code>articles</code> table.</li>
+</ol>
+<h3>13.2 GitHub (code)</h3>
+<ol>
+  <li>Installed the GitHub CLI (<code>gh</code>) and logged in with <code>gh auth login</code>.</li>
+  <li><code>git init</code>, set the author to the GitHub username with GitHub's private <i>noreply</i> email (so the personal email isn't published).</li>
+  <li>Checked that <code>.env</code> and <code>.venv</code> were <b>not</b> included, and scanned the files for API keys and passwords before committing.</li>
+  <li><code>gh repo create ai-news-aggregator --private --push</code>: created a private repository and uploaded the code.</li>
+</ol>
+<h3>13.3 GitHub Secrets</h3>
+<p>The five secrets (<code>LLM_API_KEY</code>, <code>DATABASE_URL</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>EMAIL_TO</code>) were copied from <code>.env</code> into the repository's encrypted secrets with <code>gh secret set</code>, without printing them. GitHub hides them in logs as <code>***</code>.</p>
+<h3>13.4 GitHub Actions (the daily timer)</h3>
+<pre><code>on:
+  schedule:
+    - cron: "15 2 * * *"   # 02:15 UTC every day
+  workflow_dispatch: {}      # also allows a manual "Run workflow" button</code></pre>
+<p><b>Time conversion:</b> cron always uses UTC. India is UTC + 5:30, so 02:15 UTC = <b>7:45 AM IST</b>. The run takes a few minutes and GitHub sometimes starts late, so the email arrives around 8:00 AM. Minute 15 is used instead of :00 because GitHub is busiest at the top of the hour.</p>
+<p><b>The job's steps:</b> check out the code → install Python 3.12 (with pip cache) → <code>pip install -r requirements.txt</code> → run <code>python -m app.main</code> with the secrets as environment variables. A fresh Ubuntu machine is created for each run and deleted afterwards, which is why a cloud database is needed.</p>
+<h3>13.5 Streamlit Community Cloud (dashboard)</h3>
+<ol>
+  <li>Signed in with GitHub and allowed access to private repositories.</li>
+  <li>Deployed <code>dashboard.py</code> from the <code>main</code> branch.</li>
+  <li>Added <code>DATABASE_URL</code> and <code>DASHBOARD_PASSWORD</code> under the app's Secrets (TOML format).</li>
+  <li>Streamlit redeploys automatically whenever new code is pushed to GitHub.</li>
+</ol>
+<div class="note"><b>Free-plan rule discovered:</b> Streamlit Community Cloud allows only <b>one private app</b> per workspace.</div>
+
+<!-- 14 -->
+<h2 id="security"><span class="n">14</span>Security and privacy</h2>
+<ul>
+  <li><b>No secrets in code.</b> All keys and passwords come from environment variables. <code>.env</code> is in <code>.gitignore</code>; <code>.env.example</code> holds placeholders only.</li>
+  <li><b>Private repository</b> and <b>encrypted GitHub Secrets</b>.</li>
+  <li><b>Gmail App Password</b> instead of the real password; it can be revoked any time without changing the main password.</li>
+  <li><b>Encrypted connections:</b> Gmail over SSL (port 465), Neon with <code>sslmode=require</code>.</li>
+  <li><b>Recipient privacy:</b> one email per person; logs show only a count.</li>
+  <li><b>Git identity:</b> GitHub noreply email, so the personal email isn't public in commit history.</li>
+  <li><b>Dashboard password</b> with a constant-time comparison (<code>hmac.compare_digest</code>).</li>
+  <li><b>Pre-push scan</b> of all files for API keys, passwords and email addresses.</li>
+</ul>
+
+<!-- 15 -->
+<h2 id="quota"><span class="n">15</span>Working within the free AI budget</h2>
+<p>Gemini's free tier allows about <b>20 requests per day per model</b> (it resets at midnight Pacific time, about 1:30 PM IST). The first design would have needed 40+.</p>
+<div class="tablebox"><table>
+<tr><th>Step</th><th>Old design</th><th>New design</th></tr>
+<tr><td>Scoring 30 items</td><td>30 requests (one each)</td><td>2 requests (15 per batch)</td></tr>
+<tr><td>Summaries</td><td>30 requests (every item)</td><td>Up to 8 (only items that will be emailed)</td></tr>
+<tr><td>Subject + intro</td><td>1</td><td>1 (skipped on quiet days)</td></tr>
+<tr><td><b>Total</b></td><td><b>~61</b></td><td><b>~11</b></td></tr>
+</table></div>
+<p>The free services used:</p>
+<div class="tablebox"><table>
+<tr><th>Service</th><th>Free limit</th><th>Our use</th></tr>
+<tr><td>Gemini API</td><td>~20 requests/day</td><td>~10/day</td></tr>
+<tr><td>Neon Postgres</td><td>0.5 GB storage</td><td>a few MB</td></tr>
+<tr><td>GitHub Actions</td><td>2,000 min/month (private repo)</td><td>~3–10 min/day</td></tr>
+<tr><td>Streamlit Cloud</td><td>1 private app</td><td>1 app</td></tr>
+<tr><td>Gmail SMTP</td><td>~500 emails/day</td><td>4/day</td></tr>
+</table></div>
+
+<!-- 16 -->
+<h2 id="problems"><span class="n">16</span>Problems faced and how they were solved</h2>
+<div class="tablebox"><table>
+<tr><th>#</th><th>Problem</th><th>Cause</th><th>Fix</th></tr>
+<tr><td>1</td><td>"Missing credentials" crash on start</td><td>OpenAI SDK v3 needs a key when the client is created</td><td>Lazy client created on first use</td></tr>
+<tr><td>2</td><td>OpenAI and YouTube feeds returned 0 items</td><td>Sites rejected feedparser's user-agent</td><td>Download with <code>requests</code> + browser User-Agent</td></tr>
+<tr><td>3</td><td>A test hung for many minutes</td><td>Default 10-minute timeout + SDK's hidden retries</td><td><code>timeout=60</code>, <code>max_retries=0</code>, own retry loop</td></tr>
+<tr><td>4</td><td>404 "model no longer available"</td><td>Google retired gemini-2.5-flash for new users</td><td>Switched to <code>gemini-3.5-flash</code></td></tr>
+<tr><td>5</td><td>Anthropic category pages treated as posts; all posts dated "now"</td><td>Every <code>/news/</code> link was taken; no real date read</td><td>Hyphen-slug filter + real date from page metadata</td></tr>
+<tr><td>6</td><td>429 daily limit (20/day)</td><td>One AI call per item</td><td>Batch scoring, summarise only top items, <code>DailyQuotaExceeded</code></td></tr>
+<tr><td>7</td><td>YouTube "IpBlocked" in the cloud</td><td>YouTube blocks cloud-server IPs for transcripts</td><td>Fall back to video description</td></tr>
+<tr><td>8</td><td>Call counter was misleading</td><td>Failed attempts were counted as calls</td><td>Separate <code>calls_made</code> and <code>failed_attempts</code></td></tr>
+<tr><td>9</td><td>Secrets typed into <code>.env.example</code></td><td>Wrong file edited</td><td>Moved to <code>.env</code>, placeholders restored before any Git upload</td></tr>
+<tr><td>10</td><td><code>ModuleNotFoundError: dotenv</code></td><td>Virtual environment not activated</td><td><code>source .venv/bin/activate</code> first</td></tr>
+<tr><td>11</td><td>Neon host "failed to resolve" on the laptop</td><td>The internet provider's DNS refused <code>neon.tech</code></td><td>Cloud unaffected; on the laptop, use Google DNS 8.8.8.8</td></tr>
+<tr><td>12</td><td>Streamlit "repository does not exist"</td><td>Streamlit had no access to private repos</td><td>Authorised private-repo access on GitHub</td></tr>
+<tr><td>13</td><td>Dashboard crashed connecting to localhost online</td><td>Streamlit secrets weren't in the environment yet when config loaded</td><td>Copy <code>st.secrets</code> into <code>os.environ</code> before importing config</td></tr>
+<tr><td>14</td><td>No email on quiet days</td><td>By design, nothing scored 5+</td><td>Quiet-day fallback: best 3 items</td></tr>
+<tr><td>15</td><td>Wrong "no news" email when Gemini was overloaded (503)</td><td>Only summarised items were emailed</td><td>Send with excerpt; "delayed" note if scoring failed</td></tr>
+<tr><td>16</td><td>Google feed had no dates</td><td>Feed format omitted dates</td><td>Switched to Google's dated developers feed</td></tr>
+<tr><td>17</td><td>Push rejected by GitHub</td><td>Streamlit added a <code>.devcontainer</code> folder</td><td><code>git pull --rebase</code>, then push</td></tr>
+</table></div>
+
+<!-- 17 -->
+<h2 id="dayrun"><span class="n">17</span>One day's run, step by step</h2>
+<p>This is what happens every morning, using numbers from the first cloud run:</p>
+<ol>
+  <li><b>02:15 UTC (7:45 AM IST):</b> GitHub starts a fresh Ubuntu machine, downloads the code, installs Python and the libraries (~50 s).</li>
+  <li><b>Scrape:</b> reads 8 YouTube feeds, 8 blog feeds and the Anthropic page; keeps items from the last 24 h. <i>First run: 5 items found.</i></li>
+  <li><b>Store:</b> saves new items to Neon; duplicates are skipped by the unique URL.</li>
+  <li><b>Score:</b> 5 items → 1 Curator request (they fit in one batch of 15). Each gets a score 0–10 and a reason.</li>
+  <li><b>Summarise:</b> 1 item scored 5+ → 1 Digest request.</li>
+  <li><b>Email text:</b> 1 Email-agent request for the subject and intro.</li>
+  <li><b>Send:</b> HTML email via Gmail to every recipient; items marked as emailed.</li>
+  <li><b>Done:</b> about 3 AI requests and under 2 minutes in total. The machine is deleted; the data stays in Neon.</li>
+</ol>
+
+<!-- 18 -->
+<h2 id="viva"><span class="n">18</span>Likely viva questions</h2>
+<div class="qa">
+<details><summary>Why use the OpenAI SDK if the model is Gemini?</summary><div><p>Gemini provides an OpenAI-compatible endpoint. Using the OpenAI SDK with <code>base_url</code> pointed at Google means the code is provider-independent: switching to OpenAI or another compatible provider only changes the URL, key and model name.</p></div></details>
+<details><summary>What is an "agent" in this project?</summary><div><p>A Python function with a specific role, prompt and output format that calls the LLM. There are three: the Curator (scores relevance), the Digest agent (summarises) and the Email agent (writes the subject and intro). Each has one clear job.</p></div></details>
+<details><summary>How do you avoid sending the same news twice?</summary><div><p>Two layers: the <code>url</code> column is <b>unique</b>, so the same link can't be stored twice; and <code>emailed_at</code> is set after sending, so an item is never picked again.</p></div></details>
+<details><summary>Why PostgreSQL and not a CSV file?</summary><div><p>GitHub Actions starts a brand-new machine for each run and deletes it afterwards, so a local file would be lost. A cloud database keeps the history, supports unique constraints, and is shared with the dashboard.</p></div></details>
+<details><summary>What is an ORM, and why SQLAlchemy?</summary><div><p>An Object-Relational Mapper lets you work with database rows as Python objects (<code>article.title</code>) instead of writing SQL strings. SQLAlchemy builds safe, parameterised queries (protecting against SQL injection) and works with both PostgreSQL and SQLite (used for testing).</p></div></details>
+<details><summary>What is RSS?</summary><div><p>Really Simple Syndication: an XML file a website publishes listing its latest posts with title, link and date. Reading RSS is more reliable and polite than scraping HTML.</p></div></details>
+<details><summary>What is web scraping and where did you use it?</summary><div><p>Extracting data from web pages' HTML. It's used for Anthropic, which has no RSS feed: BeautifulSoup finds article links and trafilatura extracts the text and date.</p></div></details>
+<details><summary>What is a cron expression? Explain "15 2 * * *".</summary><div><p>Five fields: minute, hour, day of month, month, day of week. "15 2 * * *" means minute 15 of hour 2, every day, every month, every weekday, i.e. 02:15 UTC daily = 7:45 AM IST.</p></div></details>
+<details><summary>How do you handle the AI's rate limits?</summary><div><p>A 4 s pause before every call; exponential-style backoff with up to 5 retries for temporary errors; a special <code>DailyQuotaExceeded</code> exception for the daily limit, which stops AI calls cleanly; and batching (15 items per scoring call) to need fewer calls.</p></div></details>
+<details><summary>Why ask the model for JSON?</summary><div><p>Structured output can be parsed with <code>json.loads()</code> and validated (e.g. clamp scores to 0–10). Free text would need fragile string parsing.</p></div></details>
+<details><summary>What does temperature 0.3 mean?</summary><div><p>Temperature controls randomness. Low values (0–0.3) give consistent, focused answers, which is what you want for scoring and summarising. High values give more creative, varied output.</p></div></details>
+<details><summary>How does the system learn the user's taste?</summary><div><p>Votes in the dashboard are saved in the <code>feedback</code> column. Next run, the titles of liked and disliked items are added to the Curator's prompt as examples. This is <i>few-shot prompting</i> using real feedback; no model training is involved.</p></div></details>
+<details><summary>How are secrets kept safe?</summary><div><p>Environment variables only: <code>.env</code> locally (git-ignored), GitHub Secrets in Actions, Streamlit Secrets for the dashboard. The repo is private, Gmail uses a revocable App Password, and logs never print secrets or addresses.</p></div></details>
+<details><summary>What happens if a source website is down?</summary><div><p>Each scraper and each page download is wrapped in <code>try/except</code>. A failure prints a warning and returns nothing for that source, and the other sources continue normally.</p></div></details>
+<details><summary>What happens if Gemini is down?</summary><div><p>Items that couldn't be summarised are emailed with a short excerpt of the article. If nothing could be scored, a "delayed today" note is sent, and the unscored items (relevance still NULL) are processed in the next run automatically.</p></div></details>
+<details><summary>Why is the email HTML written with inline styles?</summary><div><p>Most email clients, including Gmail, strip <code>&lt;style&gt;</code> blocks and external CSS. Inline <code>style="..."</code> attributes are the only reliable way to style emails.</p></div></details>
+<details><summary>What is <code>hmac.compare_digest</code> and why use it?</summary><div><p>A comparison that always takes the same time. A normal <code>==</code> can stop at the first wrong character, which in theory lets an attacker guess a password by measuring response times (a timing attack).</p></div></details>
+<details><summary>How did you test the code?</summary><div><p>A dry-run mode writes the email to a file; a test runner used a local SQLite database and a cheaper model; and the fallback logic (quiet days, no news, AI down) was tested with fake AI functions that always fail, checking exactly which items and subject line would be sent.</p></div></details>
+<details><summary>What is a virtual environment (.venv)?</summary><div><p>A private folder of Python libraries for one project, so its versions don't clash with other projects or the system Python. It must be activated (<code>source .venv/bin/activate</code>) before running the app.</p></div></details>
+<details><summary>Can this scale to many users?</summary><div><p>Sending to more people is easy (comma-separated <code>EMAIL_TO</code>). Personalised digests per person would need a users table with one profile each, and a paid AI tier, since scoring would multiply per user.</p></div></details>
+</div>
+
+<!-- 19 -->
+<h2 id="future"><span class="n">19</span>Future improvements</h2>
+<ul>
+  <li><b>Merge duplicate stories:</b> the same launch is often covered by several sources; group them into one card.</li>
+  <li><b>Plain-text email part</b> for email apps that don't show HTML, and a "source health" footer listing sources that failed.</li>
+  <li><b>Weekly digest</b> on Sundays with the week's best items.</li>
+  <li><b>Use a cheaper model (Flash-Lite) for scoring</b>, which has a higher free limit.</li>
+  <li><b>Per-person profiles</b>, so each recipient gets their own ranking.</li>
+  <li><b>Database cleanup</b> job to delete old article text after some months.</li>
+  <li><b>Unit tests</b> with pytest running automatically on every push.</li>
+</ul>
+
+<footer>AI News Aggregator · project report · code in a private GitHub repository (ai-news-aggregator) · built with Python, Gemini, PostgreSQL, Streamlit and GitHub Actions.</footer>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({startOnLoad:true,theme:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"default")});</script>
+</body>
+</html>

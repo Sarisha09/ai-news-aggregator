@@ -11,6 +11,8 @@ It runs for **free** using [Neon](https://neon.tech) (Postgres) + [GitHub Action
 
 Inspired by Dave Ebbelaar's *End-to-End GenAI Project*.
 
+📄 **Full project report** (architecture, every module, deployment, problems solved, viva Q&A): [`docs/project_report.html`](docs/project_report.html)
+
 ---
 
 ## 📁 What's in here
