@@ -21,3 +21,4 @@ env/
 
 # Local working copy of the report (the published one is docs/project_report.html)
 /project_report.html
+/ai-news-aggregator.zip
